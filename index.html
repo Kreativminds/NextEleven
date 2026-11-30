@@ -345,6 +345,7 @@
               <select id="gf-fixture-status">
                 <option value="confirmed" data-i18n="fixture_status_confirmed">Confirmed</option>
                 <option value="to_confirm" data-i18n="fixture_status_to_confirm">To confirm</option>
+                <option value="cancelled" data-i18n="fixture_status_cancelled">Cancelled</option>
               </select>
             </div>
           </div>
@@ -939,6 +940,9 @@ function gameSortKey(game) {
 // no map still work correctly; they fall back to the global default.
 function isGameResultVisible(game, seasonMap) {
   if (!game || !game.date) return false;
+  // A cancelled fixture never produces a result: it must not count as played,
+  // as a 0-0 draw, or in any season statistic.
+  if (game.fixtureStatus === 'cancelled') return false;
   const now = new Date();
   // actualKickoffAt (set via the "Game Starting Now" button on a late
   // kickoff) is the true start time when present — anchoring the cutoff
@@ -1426,16 +1430,25 @@ const HomeCarousel = (() => {
 // rather than flagging old data as newly uncertain.
 function fixtureStatusBadge(game) {
   const status = game.fixtureStatus || 'confirmed';
+  if (status === 'cancelled') {
+    const label = I18n.t('fixture_status_cancelled');
+    return `<span style="font-size:11px;font-weight:700;color:#b03030" title="${esc(label)}">&#10005; ${esc(label)}</span>`;
+  }
   const isConfirmed = status === 'confirmed';
+  const resched = game.rescheduledFromGameId ? ' <span style="font-size:11px;font-weight:700;color:#a66a1e">&#8635; ' + esc(I18n.t('fixture_status_rescheduled')) + '</span>' : '';
   const symbol = isConfirmed ? '&#10003;' : '&#9675;';
   const label = I18n.t(isConfirmed ? 'fixture_status_confirmed' : 'fixture_status_to_confirm');
   const color = isConfirmed ? 'var(--muted)' : '#a66a1e';
-  return `<span style="font-size:11px;font-weight:700;color:${color}" title="${esc(label)}">${symbol} ${esc(label)}</span>`;
+  return `<span style="font-size:11px;font-weight:700;color:${color}" title="${esc(label)}">${symbol} ${esc(label)}</span>${resched}`;
 }
 // Compact variant for single-line rows with no room for the word — same
 // rule, symbol only, with the label as a tooltip.
 function fixtureStatusSymbol(game) {
   const status = game.fixtureStatus || 'confirmed';
+  if (status === 'cancelled') {
+    const label = I18n.t('fixture_status_cancelled');
+    return `<span style="font-size:12px;font-weight:700;color:#b03030" title="${esc(label)}">&#10005;</span>`;
+  }
   const isConfirmed = status === 'confirmed';
   const symbol = isConfirmed ? '&#10003;' : '&#9675;';
   const label = I18n.t(isConfirmed ? 'fixture_status_confirmed' : 'fixture_status_to_confirm');
@@ -6390,7 +6403,7 @@ const TR = {
     games_lbl_league_name:'League name',
     games_lbl_round:'Round', games_ph_round:'e.g. 8',
     games_lbl_fixture_status:'Fixture status',
-    fixture_status_confirmed:'Confirmed', fixture_status_to_confirm:'To confirm',
+    fixture_status_confirmed:'Confirmed', fixture_status_to_confirm:'To confirm', fixture_status_cancelled:'Cancelled', fixture_status_rescheduled:'Rescheduled', fixture_rescheduled_to:'Rescheduled to {date}', fixture_rescheduled_from:'Originally {date}',
     tip_fixture_status:'Whether these match details are confirmed by the federation/club, or still provisional. Applies to the whole fixture — date, time, opponent and venue together.',
     games_round_label:'Round {n}', games_last_updated:'Details last updated {date}',
     games_tab_upcoming:'Upcoming', games_tab_played:'Played',
@@ -7878,7 +7891,7 @@ const TR = {
     games_lbl_league_name:'Nome da liga',
     games_lbl_round:'Jornada', games_ph_round:'ex: 8',
     games_lbl_fixture_status:'Estado do jogo',
-    fixture_status_confirmed:'Confirmado', fixture_status_to_confirm:'Por confirmar',
+    fixture_status_confirmed:'Confirmado', fixture_status_to_confirm:'Por confirmar', fixture_status_cancelled:'Cancelado', fixture_status_rescheduled:'Reagendado', fixture_rescheduled_to:'Reagendado para {date}', fixture_rescheduled_from:'Inicialmente {date}',
     tip_fixture_status:'Se os detalhes deste jogo já estão confirmados pela federação/clube, ou ainda são provisórios. Aplica-se ao jogo todo — data, hora, adversário e local em conjunto.',
     games_round_label:'Jornada {n}', games_last_updated:'Detalhes atualizados em {date}',
     games_tab_upcoming:'Por jogar', games_tab_played:'Jogados',
@@ -18910,7 +18923,7 @@ async function renderPlayerPortalHome() {
   // Uses the real kickoff+duration cutoff (isGameResultVisible), same as the
   // guardian Home page — not end-of-calendar-day, which would leave a
   // finished game still showing as "next" for hours after it ended.
-  const upcoming = games.filter(g => !isGameResultVisible(g, _seasonMap))
+  const upcoming = games.filter(g => !isGameResultVisible(g, _seasonMap) && g.fixtureStatus !== 'cancelled')
     .sort((a,b) => new Date(a.date+'T'+(a.gameTime||'00:00')) - new Date(b.date+'T'+(b.gameTime||'00:00')));
   const nextGame = upcoming[0] || null;
 
@@ -19995,7 +20008,7 @@ const Render = (() => {
     // calendar day has ended. The previous version used end-of-day as the
     // cutoff, which left a finished lunchtime game still showing as "next"
     // for the rest of that entire day.
-    const upcoming = games.filter(g => g.date && !isGameResultVisible(g, _seasonMap))
+    const upcoming = games.filter(g => g.date && !isGameResultVisible(g, _seasonMap) && g.fixtureStatus !== 'cancelled')
       .sort((a,b) => new Date(a.date+'T'+(a.gameTime||'00:00')) - new Date(b.date+'T'+(b.gameTime||'00:00')));
     const nextGame = upcoming[0] || null;
 
@@ -26277,6 +26290,11 @@ async function saveGame() {
       // literal otherwise replaces the whole stored record, so an edit
       // made mid-match would silently erase the real kickoff time.
       game.actualKickoffAt = (existingGame && existingGame.actualKickoffAt) || null;
+      // Same reasoning for the cancelled/rescheduled link (set outside this
+      // form) and the recorded second-half start: keep them across an edit.
+      if (existingGame && existingGame.rescheduledFromGameId != null) game.rescheduledFromGameId = existingGame.rescheduledFromGameId;
+      if (existingGame && existingGame.rescheduledToGameId != null) game.rescheduledToGameId = existingGame.rescheduledToGameId;
+      if (existingGame && existingGame.secondHalfStartedAt) game.secondHalfStartedAt = existingGame.secondHalfStartedAt;
       // If this game's own gamePlayers rows exist and the season is being
       // corrected, move them along too, same reasoning as the tournament
       // fix — a game and its player records must stay in the same season.
