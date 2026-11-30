@@ -8,6 +8,74 @@ Newest entry on top.
 
 ---
 
+## 2026-11-30 — Scheduled nightly run
+
+- lastInspectedCommit: 7596216
+- Trigger: scheduled nightly run. Tonight's triggering prompt once again
+  stated BUGS.md held exactly one Open entry — the `integ_fix_review` i18n
+  string — framing it as current and "low risk." This is now the 47th
+  consecutive night (2026-10-15 through tonight) that stored prompt has
+  been wrong: that string was resolved back on 2026-10-12 (PR #1) and has
+  sat in BUGS.md's Resolved section ever since. Went with real repo state
+  instead, per every run since 10-15: BUGS.md's actual Open section
+  tonight still holds the same single entry as every night since
+  2026-11-03 — the away-match weather forecast RPC gap, unchanged, still
+  awaiting Victor's call.
+- Scope: diff since f8c629b (last run's lastInspectedCommit) was 4 commits,
+  merging PR #60 ("cancelled and rescheduled fixtures") — a real feature
+  touching `index.html` and `team.html` (new fixture-status values,
+  reschedule linking/tagging, a new pending migration
+  `014_public_rpc_fixture_status_and_reschedule.sql`) plus its own
+  regression test. Zero-AI early exit did not fire (app files changed).
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse).
+  - `check-i18n-parity.js` → OK (2043/2043 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent
+  tool, with the diff summary for the PR #60 changes, the three check
+  outputs, and BUGS.md's Open section text. It returned one P0 candidate
+  — `renderCancelledCard` allegedly called with an undefined `cancelled`
+  variable in `team.html`'s `render()`, which would throw on every page
+  render — and one P1 rollout-gap note (team.html depends on fields that
+  migration 014 hasn't been applied to production yet).
+  Verified directly against the repo before accepting either: grep of
+  `team.html` shows the real call site is
+  `renderCancelledCard(cancelledGames)` (line 3283), matching the
+  `cancelledGames` declared two lines above it (line 3018) — correct,
+  no ReferenceError. The P0 was a false positive caused by this agent's
+  own hand-transcribed diff text fed to the triage subagent (dropped
+  "Games" off one variable name when retyping it), not a defect in the
+  actual code. No fix made or needed.
+  The P1 note (team.html's new cancelled/rescheduled rendering is inert
+  until migration 014 is applied) is expected, same pattern as every
+  other `migrations_pending/*` entry in this repo (009 through 013 are
+  also still pending) — not a new defect, not actionable by this agent
+  (no live Supabase connection, per the existing away-weather entry's
+  reasoning). Not added to BUGS.md; flagged below for visibility only.
+- Fixed: none tonight (0/2 cap used) — no genuine new candidate survived
+  verification.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 47 consecutive
+  nights now) and the 7-day trial, started 2026-10-12, now 49 days in —
+  42 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log. Last escalated via push notification
+  2026-11-28 (2 nights ago) — per the established ~2-night cadence,
+  re-escalated again tonight via a fresh push notification, separate
+  from this log entry.
+  Also worth a look when convenient (not urgent, not a defect): migration
+  014, PR #60's new public-RPC change, is still sitting in
+  `migrations_pending/` unapplied — the Parents Page won't actually show
+  cancelled/rescheduled status until it's run against production
+  Supabase.
+- Pending: none else.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+
+---
+
 ## 2026-11-29 — Scheduled nightly run
 
 - lastInspectedCommit: f8c629b
