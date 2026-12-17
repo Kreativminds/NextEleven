@@ -6,7 +6,79 @@ avoids re-flagging something already triaged and left open on purpose.
 
 Newest entry on top.
 
+## 2026-12-17 — Scheduled nightly run
+
+- lastInspectedCommit: 23b2f0f
+- Trigger: scheduled nightly run. Tonight's triggering prompt again stated
+  BUGS.md held exactly one Open entry — the `integ_fix_review` i18n
+  string — framing it as current and "low risk" (also again described
+  this as a "7-day trial" started 2026-10-12). This is now the 64th
+  consecutive night (2026-10-15 through tonight) that stored prompt has
+  been wrong: that string was resolved back on 2026-10-12 (PR #1) and has
+  sat in BUGS.md's Resolved section ever since. Went with real repo state
+  instead, per every run since 10-15: BUGS.md's actual Open section
+  tonight still holds the same single entry as every night since
+  2026-11-03 — the away-match weather forecast RPC gap, unchanged, still
+  awaiting Victor's call.
+- Scope: diff since 77e2c9d (last run's final-report commit) was 1 commit
+  (23b2f0f, tonight's own lock-acquire) — this agent's own bookkeeping. No
+  changes to `index.html`, `css/nexteleven.css`, `team.html` or
+  `public-stats-core.js` since last night.
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse, index.html).
+  - `check-i18n-parity.js` → OK (2043/2043 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+  - Also ran `check-syntax.js` against `team.html` directly tonight (not
+    listed in the spec's step-2 command set, but zero-AI-token and
+    relevant since the one Open BUGS.md item lives in
+    `renderNextGameWeather`, in team.html) → OK, both its script blocks
+    parse clean.
+- Zero-AI early exit did not fire: BUGS.md still has one `Status: Open`
+  entry (the away-weather RPC gap), so triage proceeded per spec (diff
+  summary + check outputs + the one Open entry's text only).
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent
+  tool, with only the diff summary, the check outputs, and BUGS.md's Open
+  section text. Result: 3 low-priority candidates, no P0/P1 — (1) P2:
+  "confirm migration 009 is actually the live RPC definition before
+  drafting the proposed fix 010, since BUGS.md only says 010 is defined
+  in migrations_pending/009"; (2) P3: check-syntax.js's spec-listed scope
+  is index.html only, not team.html, where the bug's own code lives; (3)
+  P3: the Open entry is now ~44 days old with no recorded decision.
+  Orchestrator follow-through:
+  - (1): **already settled, not a new risk**. Read migration 009's own
+    header: it documents being applied to production 2026-11-01, "the
+    production definition as of migration 008 ... confirmed via
+    pg_get_functiondef against prod." So 009 is confirmed live — this was
+    already the assumed premise of the existing BUGS.md entry, not an
+    open question raising new risk tonight.
+  - (2): addressed directly above (ran check-syntax.js against team.html
+    tonight, zero-AI-cost) — clean. Not a defect, just confirms the gap
+    haiku flagged doesn't hide anything tonight.
+  - (3): accurate but not new information — same aging item flagged every
+    night since 2026-11-03.
+- Fixed: none tonight (0/2 cap used) — no genuine new candidate survived
+  follow-through.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 64 consecutive
+  nights now, still describing a resolved bug as open and the run as a
+  "7-day trial") and the trial itself — started 2026-10-12, now 67 days
+  in, 60 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log. Per the ~2-night escalate/skip cadence,
+  last night (2026-12-16) was an escalation night (push notification
+  sent), so tonight is the held-off night — no push notification sent;
+  next escalation due 2026-12-18 if still unreviewed.
+  Also worth a look when convenient (not urgent, not a defect): migration
+  014, PR #60's new public-RPC change, is still sitting in
+  `migrations_pending/` unapplied per prior entries.
+- Pending: none else.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+
 ---
+
 
 ## 2026-12-16 — Scheduled nightly run
 
