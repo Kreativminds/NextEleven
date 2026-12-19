@@ -6524,6 +6524,7 @@ const TR = {
     gd_added_to_squad:'Added to squad', gd_removed_from_squad:'Removed from squad',
     gd_could_not_save:'Could not save: {msg}',
     gd_player_unavailable:'Player unavailable. Update their availability status before selecting them.',
+    gd_penalty_tag:'Penalty', gd_lbl_penalty_goals:'Pen.', gd_penalty_hint:'Tap to mark one more of this player\'s goals as a penalty (tap again to cycle back to none).',
     gd_no_show:'No-show', gd_mark_no_show:'Mark as no-show', gd_marked_no_show:'{name} marked as no-show. Tap the row to add them back.',
     gd_copy_skipped_unavailable:'{n} unavailable player(s) were not copied.',
     inj_conflict_removed:'{name} is now unavailable and has been removed from {n} upcoming match(es).',
@@ -8013,6 +8014,7 @@ const TR = {
     gd_added_to_squad:'Adicionado à convocatória', gd_removed_from_squad:'Removido da convocatória',
     gd_could_not_save:'Não foi possível guardar: {msg}',
     gd_player_unavailable:'Jogador indisponível. Atualiza o estado de disponibilidade para o poderes selecionar.',
+    gd_penalty_tag:'Penálti', gd_lbl_penalty_goals:'Pen.', gd_penalty_hint:'Toca para marcar mais um golo deste jogador como penálti (toca de novo para voltar a nenhum).',
     gd_no_show:'Faltou', gd_mark_no_show:'Marcar como faltou', gd_marked_no_show:'{name} marcado como faltou. Toca na linha para voltar a adicionar.',
     gd_copy_skipped_unavailable:'{n} jogador(es) indisponível(eis) não foram copiados.',
     inj_conflict_removed:'{name} está agora indisponível e foi removido de {n} jogo(s) futuro(s).',
@@ -27376,7 +27378,7 @@ async function renderSimpleGoalsTab(gameId) {
       // Two columns, left/right matching the home/away side — not "us then
       // them" stacked — same convention as the Parents Page card.
       const usHomeForSummary = game.homeAway === 'Home' || (game.homeAway === 'Neutral' && game.neutralSide === 'home');
-      const goalLine = (who, minute) => `<div style="padding:3px 0;font-size:13px">&#9917; <strong>${who}</strong>${minute!=null?` <span style="color:var(--muted)">${minute}&#39;</span>`:''}</div>`;
+      const goalLine = (who, minute, pen) => `<div style="padding:3px 0;font-size:13px">&#9917; <strong>${who}</strong>${minute!=null?` <span style="color:var(--muted)">${minute}&#39;</span>`:''}${pen?` <span style="color:var(--muted);font-weight:700" title="${esc(I18n.t('gd_penalty_tag'))}">(P)</span>`:''}</div>`;
       // Card events interleave into the same two columns, sorted by minute
       // alongside goals — extends the existing pattern rather than
       // introducing a separate unified timeline (no such timeline exists
@@ -27394,7 +27396,7 @@ async function renderSimpleGoalsTab(gameId) {
       };
       const ourCardItems = cardEventsForSummary.filter(c => c.team === 'us').map(c => ({ sortKey: cardMinuteSortKey(c), html: cardLine(c) }));
       const theirCardItems = cardEventsForSummary.filter(c => c.team === 'opponent').map(c => ({ sortKey: cardMinuteSortKey(c), html: cardLine(c) }));
-      const ourGoalItems = summary.ourGoals.map(x => ({ sortKey: x.minute == null ? Infinity : x.minute, html: goalLine(esc(x.isOwnGoal ? I18n.t('gd_own_goal_label') : (x.name ? shortName(x.name) : I18n.t('gd_match_summary_unknown_scorer'))), x.minute) }));
+      const ourGoalItems = summary.ourGoals.map(x => ({ sortKey: x.minute == null ? Infinity : x.minute, html: goalLine(esc(x.isOwnGoal ? I18n.t('gd_own_goal_label') : (x.name ? shortName(x.name) : I18n.t('gd_match_summary_unknown_scorer'))), x.minute, x.penalty) }));
       const theirGoalItems = summary.opponentGoals.map(x => ({ sortKey: x.minute == null ? Infinity : x.minute, html: goalLine(esc(I18n.t('gd_opponent_goal')), x.minute) }));
       const ourLinesForSummary = [...ourGoalItems, ...ourCardItems].sort((a,b) => a.sortKey - b.sortKey).map(i => i.html).join('');
       const theirLinesForSummary = [...theirGoalItems, ...theirCardItems].sort((a,b) => a.sortKey - b.sortKey).map(i => i.html).join('');
@@ -27438,6 +27440,11 @@ async function renderSimpleGoalsTab(gameId) {
     const orderedSquad = GOALS_TAB_GROUP_ORDER.flatMap(g => goalsSquadGroups[g]);
     const orderedTempSquad = GOALS_TAB_GROUP_ORDER.flatMap(g => goalsTempGroups[g]);
     gdDebugLog(`goals tab: squad size=${squad.length}, temp squad size=${tempSquad.length}`);
+    // Per-scorer goal events, for the penalty button's count.
+    const goalEventsByScorer = {};
+    (await DB.getAll('goalEvents', 'gameId', gameId)).filter(e => e && !e.isDeleted).forEach(e => {
+      (goalEventsByScorer[e.scorerType + ':' + e.scorerId] = goalEventsByScorer[e.scorerType + ':' + e.scorerId] || []).push(e);
+    });
 
     // What "our" score would be WITHOUT an override — sum of every called-up
     // player's (and guest's) goals, plus own-goals-for-us. Shown as the
@@ -27503,6 +27510,10 @@ async function renderSimpleGoalsTab(gameId) {
                 <label>${I18n.t('gd_lbl_assists')}</label>
                 <input type="number" min="0" max="20" value="${gp.assists||0}" onchange="simpleSetField(${gameId},${p.playerId},'assists',this.value)">
               </div>
+              ${(gp.goals||0) > 0 ? `<div class="wp-stat-field">
+                <label>${I18n.t('gd_lbl_penalty_goals')}</label>
+                <button type="button" class="pen-btn ${penCount(goalEventsByScorer,'player',p.playerId)?'on':''}" title="${esc(I18n.t('gd_penalty_hint'))}" onclick="cyclePenaltyGoals(${gameId},${p.playerId},'player')">${penCount(goalEventsByScorer,'player',p.playerId)}</button>
+              </div>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -27523,6 +27534,10 @@ async function renderSimpleGoalsTab(gameId) {
                 <label>${I18n.t('gd_lbl_assists')}</label>
                 <input type="number" min="0" max="20" value="${gp.assists||0}" onchange="simpleSetFieldTemp(${gameId},${tp.tempPlayerId},'assists',this.value)">
               </div>
+              ${(gp.goals||0) > 0 ? `<div class="wp-stat-field">
+                <label>${I18n.t('gd_lbl_penalty_goals')}</label>
+                <button type="button" class="pen-btn ${penCount(goalEventsByScorer,'temp',tp.tempPlayerId)?'on':''}" title="${esc(I18n.t('gd_penalty_hint'))}" onclick="cyclePenaltyGoals(${gameId},${tp.tempPlayerId},'temp')">${penCount(goalEventsByScorer,'temp',tp.tempPlayerId)}</button>
+              </div>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -27535,6 +27550,33 @@ async function renderSimpleGoalsTab(gameId) {
   } catch(err) {
     gdDebugLog(`GOALS TAB ERROR: ${err.message}`);
     el.innerHTML = `<div class="empty"><strong>Display error</strong><p style="color:var(--red-accent);font-family:monospace;font-size:11px;white-space:pre-wrap">${esc(err.message)}</p></div>`;
+  }
+}
+
+// Penalty goals: each goalEvents row can carry isPenalty. A player's goals
+// map to their events oldest-first (same as buildMatchGoalSummary), so this
+// flags the LATEST n events. Tapping the button marks one more goal as a
+// penalty; once every goal is a penalty the next tap clears them all.
+function penCount(byScorer, type, id) {
+  return (byScorer[type + ':' + id] || []).filter(e => e.isPenalty).length;
+}
+async function cyclePenaltyGoals(gameId, scorerId, scorerType) {
+  if (!checkGameEditableOrWarn()) return;
+  try {
+    const evs = (await DB.getAll('goalEvents', 'gameId', gameId))
+      .filter(e => e && !e.isDeleted && e.scorerId === scorerId && e.scorerType === scorerType)
+      .sort((a, b) => new Date(a.scoredAt) - new Date(b.scoredAt));
+    if (!evs.length) return;
+    const cur = evs.filter(e => e.isPenalty).length;
+    const next = cur >= evs.length ? 0 : cur + 1;
+    for (let i = 0; i < evs.length; i++) {
+      const want = i >= evs.length - next;
+      if (!!evs[i].isPenalty !== want) { evs[i].isPenalty = want; await DB.put('goalEvents', evs[i]); }
+    }
+  } catch (err) {
+    Toast.error(I18n.t('gd_could_not_save', { msg: err.message }));
+  } finally {
+    await renderSimpleGoalsTab(gameId);
   }
 }
 
@@ -27687,7 +27729,7 @@ function buildMatchGoalSummary(game, gpRecords, players, tempPlayers, goalEvents
       .filter(e => e.scorerId === scorerId && e.scorerType === scorerType)
       .sort((a,b) => new Date(a.scoredAt) - new Date(b.scoredAt));
     for (let i = 0; i < n; i++) {
-      ourGoals.push({ name, minute: events[i] ? minuteFromScoredAt(events[i].scoredAt) : null });
+      ourGoals.push({ name, minute: events[i] ? minuteFromScoredAt(events[i].scoredAt) : null, penalty: !!(events[i] && (events[i].isPenalty === true || events[i].isPenalty === 'true')) });
     }
   });
   const ownGoals = parseInt(game && game.ownGoalsForUs) || 0;

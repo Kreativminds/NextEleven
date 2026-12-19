@@ -160,7 +160,7 @@ function buildMatchGoalSummary(game, gpRecords, players, tempPlayers, goalEvents
       .filter(e => e.scorerId === scorerId && e.scorerType === scorerType)
       .sort((a,b) => new Date(a.scoredAt) - new Date(b.scoredAt));
     for (let i = 0; i < n; i++) {
-      ourGoals.push({ name, minute: events[i] ? minuteFromScoredAt(events[i].scoredAt) : null });
+      ourGoals.push({ name, minute: events[i] ? minuteFromScoredAt(events[i].scoredAt) : null, penalty: !!(events[i] && (events[i].isPenalty === true || events[i].isPenalty === 'true')) });
     }
   });
   // Own goals (ball into the opponent's net off one of THEIR players) count

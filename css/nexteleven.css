@@ -722,3 +722,6 @@ tr:hover td.col-sticky-num,tr:hover td.col-sticky-name{background:var(--highligh
 #loading p{font-size:13px;color:var(--muted)}
 .spinner{width:32px;height:32px;border:3px solid #ccc;border-top-color:var(--black);border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+.pen-btn{min-width:34px;height:34px;border:1px solid var(--border);border-radius:8px;background:var(--surface,#fff);color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
+.pen-btn.on{background:var(--amber-bg,#fdf0d8);color:var(--amber,#a66a1e);border-color:var(--amber,#a66a1e)}
