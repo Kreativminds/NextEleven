@@ -390,7 +390,9 @@ tr:hover td{background:var(--highlight)}
    ones above and below it. Scoped to .wp-info so the many other .pos-pill
    uses elsewhere in the app (durations, categories, age groups) are
    untouched. */
+.wp-noshow-btn{flex-shrink:0;white-space:nowrap;margin-left:6px;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;border:1px solid var(--border);color:var(--muted);cursor:pointer}
 .wp-info .pos-pill,.wp-info .wp-status-pill{flex-shrink:0}
+.wp-info .wp-noshow-btn{flex-shrink:0}
 .wp-stats-row{display:flex;gap:10px;padding:0 14px 12px;align-items:flex-end}
 .wp-stat-field{display:flex;flex-direction:column;gap:3px}
 .wp-stat-field label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}

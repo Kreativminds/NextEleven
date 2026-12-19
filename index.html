@@ -6524,6 +6524,7 @@ const TR = {
     gd_added_to_squad:'Added to squad', gd_removed_from_squad:'Removed from squad',
     gd_could_not_save:'Could not save: {msg}',
     gd_player_unavailable:'Player unavailable. Update their availability status before selecting them.',
+    gd_no_show:'No-show', gd_mark_no_show:'Mark as no-show', gd_marked_no_show:'{name} marked as no-show. Tap the row to add them back.',
     gd_copy_skipped_unavailable:'{n} unavailable player(s) were not copied.',
     inj_conflict_removed:'{name} is now unavailable and has been removed from {n} upcoming match(es).',
 
@@ -8012,6 +8013,7 @@ const TR = {
     gd_added_to_squad:'Adicionado à convocatória', gd_removed_from_squad:'Removido da convocatória',
     gd_could_not_save:'Não foi possível guardar: {msg}',
     gd_player_unavailable:'Jogador indisponível. Atualiza o estado de disponibilidade para o poderes selecionar.',
+    gd_no_show:'Faltou', gd_mark_no_show:'Marcar como faltou', gd_marked_no_show:'{name} marcado como faltou. Toca na linha para voltar a adicionar.',
     gd_copy_skipped_unavailable:'{n} jogador(es) indisponível(eis) não foram copiados.',
     inj_conflict_removed:'{name} está agora indisponível e foi removido de {n} jogo(s) futuro(s).',
 
@@ -26594,6 +26596,18 @@ function checkGameEditableOrWarn() {
 // the caller with DB.put — this function never itself writes to the DB,
 // so it's safe to call from anywhere without assuming a save will follow.
 function applySquadStateRules(gp, action) {
+  // noShow = was convocado but did not turn up. It is stored as calledUp:false
+  // (so every picker, goal/card list, lineup and statistic that already
+  // requires calledUp excludes the player with no further change) plus this
+  // flag, which only records WHY and lets the squad list show it.
+  if (action === 'setNoShow') {
+    gp.calledUp = false;
+    gp.role = null;
+    gp.playedFullGame = false;
+    gp.noShow = true;
+    return gp;
+  }
+  if (action !== 'clearCalledUp') gp.noShow = false;
   if (action === 'setCalledUp') {
     gp.calledUp = true;
     if (!gp.role) gp.role = 'Sub';
@@ -26601,6 +26615,7 @@ function applySquadStateRules(gp, action) {
     gp.calledUp = false;
     gp.role = null;
     gp.playedFullGame = false;
+    gp.noShow = false;
   } else if (action === 'setStarter') {
     gp.calledUp = true;
     gp.role = 'Starter';
@@ -26786,6 +26801,8 @@ async function renderSquadListTab(gameId) {
               <span class="wp-name" title="${esc(p.fullName)}">${esc(shortName(p.fullName))} ${p.trackingStatus==='tracked'?`<span class="badge badge-lor">${esc(p.trackingLabel||'★')}</span>`:''}</span>
               ${avail ? `<span class="wp-status-pill" title="${esc(avail.notes||'')}">${esc(availabilityStatusLabel(avail.status))}</span>`
                 : calledUp ? (()=>{ const _pos = gp.positionPlayed || p.primaryPosition || '—'; return `<span class="pos-pill" style="margin-left:auto;font-size:8px;padding:1px 5px;cursor:pointer" title="${esc(_pos)}" onclick="event.stopPropagation();openPositionPickerForGame(${gameId},${p.playerId},null)">${esc(POSITION_ABBR[_pos] || _pos)}</span>`; })() : ''}
+              ${gp.noShow && !calledUp ? `<span class="wp-status-pill" title="${esc(I18n.t('gd_no_show'))}">${esc(I18n.t('gd_no_show'))}</span>` : ''}
+              ${(calledUp&&!avail)?`<span class="wp-noshow-btn" title="${esc(I18n.t('gd_mark_no_show'))}" onclick="event.stopPropagation();markNoShow(${gameId},${p.playerId},null)">&#10005; ${esc(I18n.t('gd_no_show'))}</span>`:''}
               ${(calledUp&&!avail)?'<span style="margin-left:6px;color:var(--green-accent);font-size:16px">&#10003;</span>':''}
             </div>
           </div>`;
@@ -26805,6 +26822,8 @@ async function renderSquadListTab(gameId) {
               <span class="wp-name" title="${esc(tp.name)}">${esc(tp.name)} <span class="pos-pill">${I18n.t('gd_guest_badge')}</span></span>
               ${avail ? `<span class="wp-status-pill" title="${esc(avail.notes||'')}">${esc(availabilityStatusLabel(avail.status))}</span>`
                 : calledUp ? (()=>{ const _pos = gp.positionPlayed || tp.preferredPosition || '—'; return `<span class="pos-pill" style="margin-left:auto;font-size:8px;padding:1px 5px;cursor:pointer" title="${esc(_pos)}" onclick="event.stopPropagation();openPositionPickerForGame(${gameId},null,${tp.tempPlayerId})">${esc(POSITION_ABBR[_pos] || _pos)}</span>`; })() : ''}
+              ${gp.noShow && !calledUp ? `<span class="wp-status-pill" title="${esc(I18n.t('gd_no_show'))}">${esc(I18n.t('gd_no_show'))}</span>` : ''}
+              ${(calledUp&&!avail)?`<span class="wp-noshow-btn" title="${esc(I18n.t('gd_mark_no_show'))}" onclick="event.stopPropagation();markNoShow(${gameId},null,${tp.tempPlayerId})">&#10005; ${esc(I18n.t('gd_no_show'))}</span>`:''}
               ${(calledUp&&!avail)?'<span style="margin-left:6px;color:var(--green-accent);font-size:16px">&#10003;</span>':''}
             </div>
           </div>`;
@@ -26894,6 +26913,27 @@ async function simpleToggleSquad(gameId, playerId) {
     await renderSquadListTab(gameId);
     await refreshGameHeaderScore(gameId);
     gdDebugLog('squad tab re-render complete');
+  }
+}
+
+// A called-up player who did not turn up. Same effect as taking them off the
+// squad (they can no longer be picked as starter, scorer, card or assist, and
+// no statistic counts them), but the record keeps noShow:true so the squad
+// list shows "No-show" instead of a plain unticked row. Tapping the row again
+// adds them back. Exactly one of playerId/tempPlayerId is real.
+async function markNoShow(gameId, playerId, tempPlayerId) {
+  if (!checkGameEditableOrWarn()) return;
+  try {
+    const gp = playerId != null ? await getOrCreateGP(gameId, playerId) : await getOrCreateGPForTemp(gameId, tempPlayerId);
+    applySquadStateRules(gp, 'setNoShow');
+    await DB.put('gamePlayers', gp);
+    const who = playerId != null ? await DB.get('players', playerId) : await DB.get('temporaryPlayers', tempPlayerId);
+    Toast.show(I18n.t('gd_marked_no_show', { name: shortName((who && (who.fullName || who.name)) || '') }));
+  } catch (err) {
+    Toast.error(I18n.t('gd_could_not_save', { msg: err.message }));
+  } finally {
+    await renderSquadListTab(gameId);
+    await refreshGameHeaderScore(gameId);
   }
 }
 
