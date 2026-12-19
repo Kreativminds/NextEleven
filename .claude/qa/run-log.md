@@ -6,6 +6,114 @@ avoids re-flagging something already triaged and left open on purpose.
 
 Newest entry on top.
 
+## 2026-12-19 — Scheduled nightly run
+
+- lastInspectedCommit: 67c0729
+- Trigger: scheduled nightly run. Tonight's triggering prompt again stated
+  BUGS.md held exactly one Open entry — the `integ_fix_review` i18n
+  string — framing it as current and "low risk" (also again described
+  this as a "7-day trial" started 2026-10-12). This is now the 66th
+  consecutive night that stored prompt has been wrong: that string was
+  resolved back on 2026-10-12 (PR #1) and has sat in BUGS.md's Resolved
+  section ever since. Went with real repo state instead, per every run
+  since 10-15: BUGS.md's actual Open section tonight still holds the same
+  single entry as every night since 2026-11-03 — the away-match weather
+  forecast RPC gap, unchanged, still awaiting Victor's call.
+- Scope: diff since 2421b0e (last run's recorded lastInspectedCommit) was
+  6 commits, 2 of them real app-code merges from interactive sessions
+  today — PR #61 "mark a called-up player as no-show" and PR #62 "mark a
+  goal as a penalty" — both already shipped with their own regression
+  tests. `index.html`, `css/nexteleven.css`, `team.html` and
+  `public-stats-core.js` all changed, so the zero-AI early exit did not
+  fire.
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse, index.html).
+  - `check-i18n-parity.js` → OK (2049/2049 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+  - Also ran the full existing regression suite tonight (zero-AI-cost,
+    all deterministic) given two feature merges landed: 9 of 10 files
+    fully green, including tonight's own new tests
+    (`regression_no_show.js` 3/3, `regression_penalty_goal.js` 3/3).
+    `regression_season_calendar.js` → 50 passed, 2 failed — confirmed via
+    `gh api` this is the same known, already-tracked test-fixture-date
+    staleness issue (open, unmerged PR #45 from 2026-11-08); season
+    calendar code was untouched by tonight's two features, so not a new
+    defect.
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent
+  tool, with the diffstats/commit messages for both merged features, all
+  check outputs, and BUGS.md's Open section text. It returned 5
+  candidates: P1 possible truthy-vs-text coercion bug on `isPenalty`
+  reads (RPC sends text, so a naive `if (e.isPenalty)` could mark every
+  goal as a penalty); P1 migration 015 possibly dropping existing public-
+  RPC fields (incl. the away-weather lat/lng the open BUGS.md item is
+  about) if built from a stale template; P2 migration-pending/applied
+  filing drift; P2 unverified claim that no-show fully excludes the
+  player from historical stats/sync; P2 penalty-count consistency after
+  editing/deleting a goal; P3 season-calendar failures (already covered
+  above as known/tracked, no escalation needed).
+  Orchestrator follow-through, each verified by reading the actual code:
+  - Penalty coercion (P1): **false positive**. The explicit
+    `=== true || === 'true'` guard is already in place everywhere data
+    arrives from the public RPC (`public-stats-core.js:163`,
+    `index.html:27732`). The bare `.filter(e => e.isPenalty)` reads
+    flagged by triage (`penCount`, `cyclePenaltyGoals`, lines
+    27556-27579) only ever touch `goalEvents` read straight from local
+    IndexedDB in the admin app, where `isPenalty` is always a real JS
+    boolean written by the same code — never the RPC's text form. No bug.
+  - Migration 015 field-dropping (P1): **false positive**. Read the
+    migration: it doesn't hand-write a `CREATE OR REPLACE` from a
+    template — it fetches the function's own live definition via
+    `pg_get_functiondef`, string-patches in the one new `isPenalty` key
+    next to the existing `scoredAt` key, and re-executes that. It carries
+    forward every field the live function already has (or doesn't have)
+    unchanged — it can't drop the away-weather lat/lng because those
+    were never there in the first place; it also can't be the cause of
+    that gap. Idempotent, with a guard against double-applying.
+  - Migration-pending/applied filing drift (P2): **not a new issue** —
+    same accepted convention flagged for migrations 003-013 on prior
+    nights (filed under `migrations_pending/` as a paper trail even once
+    applied); migration 015's own header states it was already applied
+    to production and the file is self-idempotent.
+  - No-show stats exclusion (P2): **verified correct**, not a false
+    claim. `applySquadStateRules`'s new `setNoShow` action sets
+    `calledUp: false` (line 26606), and confirmed by grep that every
+    stats/picker function in the app already gates on `calledUp` (dozens
+    of `if (!gp.calledUp) return`/`.filter(gp => gp.calledUp)` call
+    sites) — exactly the mechanism the commit message describes, not an
+    unverified assertion. Tapping the row to re-add the player runs
+    `setCalledUp`, which clears `noShow` back to false (line 26612) —
+    the flag doesn't go stale.
+  - Penalty-count consistency after delete (P2): **verified correct**.
+    Goals are soft-deleted (`isDeleted = true`, never removed), and
+    `cyclePenaltyGoals`/`penCount` both explicitly filter out
+    `e.isDeleted` rows before counting/cycling — a deleted goal can't
+    throw off the penalty count or cycling order.
+- Fixed: none tonight (0/2 cap used) — no genuine new candidate survived
+  verification against the real code.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 66 consecutive
+  nights now, still describing a resolved bug as open and the run as a
+  "7-day trial") and the trial itself — started 2026-10-12, now 69 days
+  in, 62 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log. Last escalated via push notification
+  2026-12-18; per the established ~2-night cadence, tonight (2026-12-19)
+  is the held-off night — no push notification sent; next escalation due
+  2026-12-20 if still unreviewed.
+  Also worth a look when convenient (not urgent, not a defect): migration
+  014, PR #60's public-RPC change, is still sitting in
+  `migrations_pending/` unapplied per prior entries; and the open,
+  unmerged PR #45 (stale season-calendar test-fixture dates) confirmed
+  still unmerged tonight.
+- Pending: none else — both fix slots unused, nothing found tonight
+  needed a fix.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+
+---
+
 ## 2026-12-18 — Scheduled nightly run
 
 - lastInspectedCommit: 2421b0e
