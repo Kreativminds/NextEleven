@@ -331,6 +331,7 @@
   .scorer-row-top .row-name{font-size:14px;font-weight:800;color:#8a6d1f}
   .scorer-row-top .row-meta{font-weight:700;color:#8a6d1f}
   .comp-tag{font-size:10px;color:var(--muted);font-weight:600;flex-shrink:0}
+  .pen-tag{color:var(--muted);font-weight:700;font-size:.9em}
   .fx-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;border-radius:20px;padding:2px 8px;white-space:nowrap}
   .fx-cancelled{background:var(--red-bg);color:var(--red)}
   .fx-resched{background:var(--amber-bg);color:var(--amber)}
@@ -769,8 +770,8 @@ function renderScorerColumns(g, season, players, gamePlayers, tempPlayers) {
   const gps = (g.goalScorers || []).map(r => ({ ...r, gameId: g.gameId }));
   const summary = buildMatchGoalSummary(g, gps, players, tempPlayers || [], g.goalEvents || []);
   const usHome = g.homeAway === 'Home' || (g.homeAway === 'Neutral' && g.neutralSide === 'home');
-  const goalLine = (who, minute) => `<div><span aria-hidden="true">⚽</span> <span class="who">${who}</span>${minute != null ? ` ${minute}&#39;` : ''}</div>`;
-  const ourLines = summary.ourGoals.map(x => goalLine(esc(x.isOwnGoal ? tr('own_goal') : (x.name ? shortName(x.name) : 'Unknown')), x.minute)).join('');
+  const goalLine = (who, minute, pen) => `<div><span aria-hidden="true">⚽</span> <span class="who">${who}</span>${minute != null ? ` ${minute}&#39;` : ''}${pen ? ` <span class="pen-tag" title="${esc(tr('penalty'))}">(P)</span>` : ''}</div>`;
+  const ourLines = summary.ourGoals.map(x => goalLine(esc(x.isOwnGoal ? tr('own_goal') : (x.name ? shortName(x.name) : 'Unknown')), x.minute, x.penalty)).join('');
   const theirLines = summary.opponentGoals.map(x => goalLine(esc(tr('opponent_goal')), x.minute)).join('');
   const ourCol = `<div class="scorer-col" style="text-align:${usHome ? 'left' : 'right'}">${ourLines}</div>`;
   const theirCol = `<div class="scorer-col opponent-scorers" style="text-align:${usHome ? 'right' : 'left'}">${theirLines}</div>`;
@@ -1264,11 +1265,14 @@ function renderResultScorers(g, players) {
   summary.ourGoals.forEach(x => {
     const name = x.isOwnGoal ? tr('own_goal') : (x.name ? shortName(x.name) : 'Unknown');
     if (!by[name]) { by[name] = []; order.push(name); }
-    by[name].push(trusted(x.minute) ? x.minute : null);
+    by[name].push({ m: trusted(x.minute) ? x.minute : null, p: !!x.penalty });
   });
   const part = (name) => {
     const mins = by[name];
-    const txt = mins.every(m => m != null) ? ' ' + mins.map(m => `${m}&#39;`).join(', ') : (mins.length > 1 ? ` ×${mins.length}` : '');
+    const pens = mins.filter(o => o.p).length;
+    const txt = mins.every(o => o.m != null)
+      ? ' ' + mins.map(o => `${o.m}&#39;${o.p ? ' (P)' : ''}`).join(', ')
+      : (mins.length > 1 ? ` ×${mins.length}` : '') + (pens ? (mins.length > 1 ? ` (${pens}P)` : ' (P)') : '');
     return `<span class="res-scorer"><span class="who">${esc(name)}</span>${txt}</span>`;
   };
   return `<span aria-hidden="true">⚽</span> ${order.map(part).join(' &middot; ')}`;
@@ -1945,7 +1949,7 @@ const STRINGS = {
     yellow_cards:'Yellow Cards', red_cards:'Red Cards',
     next_match:'Next Match', today:'Today', tomorrow:'Tomorrow', days_remaining:'{n} days remaining', get_directions:'Directions', wx_rain_chance:'chance of rain',
     choose_nav_app:'Open directions in', open_google_maps:'Google Maps', open_waze:'Waze', cancel:'Cancel',
-    fx_cancelled:'Cancelled', fx_rescheduled:'Rescheduled', fx_resched_to:'Rescheduled to {date}', fx_resched_from:'Originally {date}', cancelled_games:'Cancelled games', fx_no_new_date:'New date to be confirmed',
+    penalty:'Penalty', fx_cancelled:'Cancelled', fx_rescheduled:'Rescheduled', fx_resched_to:'Rescheduled to {date}', fx_resched_from:'Originally {date}', cancelled_games:'Cancelled games', fx_no_new_date:'New date to be confirmed',
     next_birthday:'Next Birthday', birthdays_this_week:'Birthday This Week', birthdays_this_week_pl:'Birthdays This Week',
     happy_birthday:'Happy Birthday, {name}!', turning:'Turning {n}', turning_today:'Turning {n} today',
     in_days:'In {n} days', in_days_low:'in {n} days', tomorrow_low:'tomorrow',
@@ -2037,7 +2041,7 @@ const STRINGS = {
     yellow_cards:'Cartões Amarelos', red_cards:'Cartões Vermelhos',
     next_match:'Próximo Jogo', today:'Hoje', tomorrow:'Amanhã', days_remaining:'Faltam {n} dias', get_directions:'Direções', wx_rain_chance:'de chuva',
     choose_nav_app:'Abrir direções em', open_google_maps:'Google Maps', open_waze:'Waze', cancel:'Cancelar',
-    fx_cancelled:'Cancelado', fx_rescheduled:'Reagendado', fx_resched_to:'Reagendado para {date}', fx_resched_from:'Inicialmente {date}', cancelled_games:'Jogos cancelados', fx_no_new_date:'Nova data por confirmar',
+    penalty:'Penálti', fx_cancelled:'Cancelado', fx_rescheduled:'Reagendado', fx_resched_to:'Reagendado para {date}', fx_resched_from:'Inicialmente {date}', cancelled_games:'Jogos cancelados', fx_no_new_date:'Nova data por confirmar',
     next_birthday:'Próximo Aniversário', birthdays_this_week:'Aniversário Esta Semana', birthdays_this_week_pl:'Aniversários Esta Semana',
     happy_birthday:'Parabéns, {name}!', turning:'Faz {n} anos', turning_today:'Faz {n} anos hoje',
     in_days:'Daqui a {n} dias', in_days_low:'daqui a {n} dias', tomorrow_low:'amanhã',
