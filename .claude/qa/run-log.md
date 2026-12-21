@@ -6,6 +6,76 @@ avoids re-flagging something already triaged and left open on purpose.
 
 Newest entry on top.
 
+## 2026-12-21 — Scheduled nightly run
+
+- lastInspectedCommit: af82402
+- Trigger: scheduled nightly run. Tonight's triggering prompt stated BUGS.md
+  held exactly one Open entry — the `integ_fix_review` missing-English-
+  translation string — describing it as current, "low risk," and asking it
+  be processed through the normal fix workflow (also again framing the run
+  as a "7-day trial" started 2026-10-12). Checked real repo state instead,
+  per every run since 2026-10-15: this is now the 68th consecutive night
+  that stored prompt has been wrong. That string was resolved back on
+  2026-10-12 (commit 2752e9c, PR #1) and has sat in BUGS.md's Resolved
+  section ever since. BUGS.md's actual Open section tonight still holds the
+  same single entry as every night since 2026-11-03 — the away-match
+  weather forecast RPC gap, unchanged, still awaiting Victor's call. No
+  such i18n entry exists to process.
+- Scope: diff since 3f6e2d1 (last run's recorded lastInspectedCommit) was 1
+  commit (f2f12c7, the previous run's own final-report commit) — bookkeeping
+  only. No changes to `index.html`, `css/nexteleven.css`, `team.html` or
+  `public-stats-core.js` since last night.
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse, index.html).
+  - `check-i18n-parity.js` → OK (2049/2049 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+- Zero-AI early exit did not fire: BUGS.md still has one `Status: Open`
+  entry (the away-weather RPC gap), so triage proceeded per spec (diff
+  summary + check outputs + the one Open entry's text only).
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent
+  tool, with only the diff summary, the three check outputs, and BUGS.md's
+  Open section text. It returned one candidate (P2): the away-weather RPC
+  gap itself, restated — explicitly noted by the subagent as "already
+  tracked as Open in BUGS.md ... not a new finding," plus a repeat of the
+  standing suggestion to confirm which RPC version is actually live before
+  drafting migration 010.
+  Orchestrator follow-through: re-read migration 009's own header directly
+  — unchanged from every prior night's verification, it still states
+  "APPLIED to production on 2026-11-01 ... not a pending/dry-run
+  migration," confirmed live via `pg_get_functiondef` against prod. Not a
+  new risk, same settled premise the existing BUGS.md entry already rests
+  on. No migration 010 file exists yet (fix not drafted). Nothing in
+  tonight's inputs amounted to a genuine new candidate — treated
+  equivalently to a "none" triage result.
+- Fixed: none tonight (0/2 cap used) — no new candidate to fix.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 68 consecutive
+  nights now, still describing a resolved bug as open and the run as a
+  "7-day trial") and the trial itself — started 2026-10-12, now 71 days in,
+  64 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log. Last escalated via push notification
+  2026-12-20 (last night); per the established ~2-night cadence, holding
+  off on a fresh push notification tonight; next escalation due 2026-12-22
+  if still unreviewed.
+  Also confirmed via `gh api` tonight (zero-AI-cost): PR #45 (stale
+  season-calendar test-fixture dates) still open, unmerged. Migration 014
+  (PR #60's public-RPC change) still sitting in `migrations_pending/`
+  unapplied. Neither is new.
+- Pending: none else — both fix slots unused, nothing found tonight
+  needed a fix.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+- Final reply to Victor: triage did not return a genuine new candidate
+  (the one item it surfaced is the already-tracked, already-flagged Open
+  BUGS.md entry), so this run took the "Nothing to do" path per spec:
+  final message was the exact short reply, no padded report, no branch,
+  no PR.
+
+---
+
 ## 2026-12-20 — Scheduled nightly run
 
 - lastInspectedCommit: 3f6e2d1
