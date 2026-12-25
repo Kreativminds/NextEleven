@@ -6,6 +6,74 @@ avoids re-flagging something already triaged and left open on purpose.
 
 Newest entry on top.
 
+## 2026-12-25 — Scheduled nightly run
+
+- lastInspectedCommit: 882707c
+- Trigger: scheduled nightly run. Tonight's triggering prompt again stated
+  BUGS.md held exactly one Open entry — the `integ_fix_review` missing-
+  English-translation string — describing it as current, "low risk," and
+  asking it be processed through the normal fix workflow (also again
+  framing the run as a "7-day trial" started 2026-10-12). Checked real
+  repo state instead, per every run since 2026-10-15: this is now the
+  72nd consecutive night that stored prompt has been wrong. That string
+  was resolved back on 2026-10-12 (commit 2752e9c, PR #1) and has sat in
+  BUGS.md's Resolved section ever since. BUGS.md's actual Open section
+  tonight still holds the same single entry as every night since
+  2026-11-03 — the away-match weather forecast RPC gap, unchanged, still
+  awaiting Victor's call. No such i18n entry exists to process.
+- Scope: diff since 429a4b3 (last run's recorded lastInspectedCommit) was
+  2 commits (7da93a4 last night's final-report commit, 882707c tonight's
+  own lock-acquire commit) — bookkeeping only. No changes to
+  `index.html`, `css/nexteleven.css`, `team.html` or
+  `public-stats-core.js` since last night.
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse, index.html).
+  - `check-i18n-parity.js` → OK (2049/2049 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+- Zero-AI early exit did not fire: BUGS.md still has one `Status: Open`
+  entry (the away-weather RPC gap), so triage proceeded per spec (diff
+  summary + check outputs + the one Open entry's text only).
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent
+  tool, with only the diff summary, the three check outputs, and BUGS.md's
+  Open section text. Result: none — no genuine new candidate. It noted
+  two things worth recording but not acting on: (1) the deterministic
+  checks it saw only covered index.html/team.html, not a separate
+  css/public-stats-core.js syntax pass (same scope as the spec defines —
+  not a gap in tonight's run, just an observation about its own inputs);
+  (2) it can't confirm from its limited inputs whether
+  `renderNextGameWeather` fails silently or visibly for away games today
+  — flagged as worth a look in an interactive session, not pursued
+  tonight since it's downstream of the same already-flagged RPC gap.
+  Agreed with the standing reasoning for not auto-fixing the away-weather
+  item (migration SQL against a live schema this agent can't verify).
+- Fixed: none tonight (0/2 cap used) — no new candidate to fix.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 72 consecutive
+  nights now) and the trial itself — started 2026-10-12, now 75 days in,
+  68 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log. Last escalated via push notification
+  2026-12-24; per the established ~2-night escalate/skip cadence, tonight
+  is the held-off night (next escalation due 2026-12-26 if still
+  unreviewed then) — no push sent tonight for this reason alone.
+  Also confirmed via `gh api` tonight (zero-AI-cost, bookkeeping only):
+  open-PR backlog unchanged in character — still includes nightly-QA PRs
+  from as far back as #2 (2026-10-14) and #4 (2026-10-17) sitting
+  unmerged, plus the #36-onward backlog already noted previously; not
+  re-flagging as new, just confirming the pattern continues.
+- Pending: none else — both fix slots unused, nothing found tonight
+  needed a fix.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+- Final reply to Victor: triage returned no genuine new candidate (small
+  haiku call spent, nothing further), so this run took the "Nothing to
+  do" path per spec: final message was the exact short reply, no padded
+  report, no branch, no PR.
+
+---
+
 ## 2026-12-24 — Scheduled nightly run
 
 - lastInspectedCommit: 429a4b3
