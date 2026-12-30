@@ -6,6 +6,67 @@ avoids re-flagging something already triaged and left open on purpose.
 
 Newest entry on top.
 
+## 2026-12-30 — Scheduled nightly run
+
+- lastInspectedCommit: 70ce2aa
+- Trigger: scheduled nightly run. Tonight's triggering prompt again claimed
+  BUGS.md held exactly one Open entry — the `integ_fix_review` missing-
+  English-translation string — describing it as current, P3, low risk, and
+  asking it be processed through the normal fix workflow (again framing the
+  run as a "7-day trial" started 2026-10-12). Checked real repo state
+  instead, per every run since 2026-10-15: this is now the 77th consecutive
+  night that stored prompt has been wrong. That string was resolved
+  2026-10-12 (commit 2752e9c, PR #1) and has sat in BUGS.md's Resolved
+  section ever since. BUGS.md's actual Open section tonight still holds the
+  same single entry as every night since 2026-11-03 — the away-match
+  weather forecast RPC gap, unchanged, still awaiting Victor's call. No such
+  i18n entry exists to process.
+- Scope: diff since adb70b5 (last run's recorded lastInspectedCommit) was 2
+  commits (70ce2aa, tonight's own lock-acquire commit; 0a6d5ab, last night's
+  bookkeeping commit) — both bookkeeping only. No changes to `index.html`,
+  `css/nexteleven.css`, `team.html` or `public-stats-core.js` since 919c57a
+  (2026-12-19).
+- Checks run:
+  - `check-syntax.js` → OK (all 3 script blocks parse, index.html).
+  - `check-i18n-parity.js` → OK (2049/2049 keys, no gaps either way).
+  - `check-html-comments.js` → OK (both files balanced, no swallowed tags).
+- Zero-AI early exit did not fire: BUGS.md still has one `Status: Open`
+  entry (the away-weather RPC gap), so triage proceeded per spec (diff
+  summary + check outputs + the one Open entry's text only).
+- Triage: spawned the spec's cheap haiku-model subagent via the Agent tool,
+  with only the diff summary, the three check outputs, and BUGS.md's Open
+  section text. Result: none — no genuine new candidate; correctly declined
+  to re-raise the already-flagged away-weather item without new
+  information.
+- Fixed: none tonight (0/2 cap used) — no new candidate to fix.
+- Needs your approval: unchanged — away-match weather forecast RPC gap
+  (see 2026-11-03 entry) still awaiting your call; no new information
+  tonight.
+  Separately (not a code item, and not something this agent can act on):
+  the stale scheduled-task prompt (wrong again tonight, 77 consecutive
+  nights now) and the trial itself — started 2026-10-12, now 80 days in,
+  73 days past the intended 7-day review point, still with no sign of
+  Victor's review in this log or in the commit history (checked again
+  tonight: every commit on `main` since 2026-10-12 is authored by `Claude`
+  or `Kreativminds`' automation, none by Victor as a reviewer/merger).
+  Confirmed via `gh api` tonight (zero-AI-cost, bookkeeping only): 12 PRs
+  open against `main`, oldest from 2026-10-14 (PR #2) and 2026-10-17 (PR
+  #4), none merged — backlog unchanged in character from prior nights,
+  just continuing to age. Per the established ~2-night escalate/skip
+  cadence (last escalated 2026-12-28, held off 2026-12-29), tonight is the
+  due escalation night — pushed a notification to Victor tonight covering
+  the stale prompt, the overdue trial review, and the unmerged PR backlog.
+- Pending: none else — both fix slots unused, nothing found tonight needed
+  a fix.
+- Known Unresolved housekeeping: none — nothing in tonight's diff touches
+  any carried-forward item; list unchanged.
+- Final reply to Victor: triage returned no genuine new candidate (small
+  haiku call spent, nothing further), so this run took the "Nothing to do"
+  path per spec: final message was the exact short reply, no padded report,
+  no branch, no PR.
+
+---
+
 ## 2026-12-29 — Scheduled nightly run
 
 - lastInspectedCommit: adb70b5
